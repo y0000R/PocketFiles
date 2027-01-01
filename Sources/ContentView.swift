@@ -40,9 +40,8 @@ struct ContentView: View {
             GeometryReader { geo in
                 HStack(spacing: 0) {
                     PaneView(model: left, isActive: activePane == 0, workspace: workspace,
-                             onOpenWith: { url in openWith(url) }) {
-                        activePane = 0
-                    }
+                             onActivate: { activePane = 0 },
+                             onOpenWith: { url in openWith(url) })
                     .frame(width: geo.size.width / 2)
 
                     Rectangle()
@@ -50,9 +49,8 @@ struct ContentView: View {
                         .frame(width: 1)
 
                     PaneView(model: right, isActive: activePane == 1, workspace: workspace,
-                             onOpenWith: { url in openWith(url) }) {
-                        activePane = 1
-                    }
+                             onActivate: { activePane = 1 },
+                             onOpenWith: { url in openWith(url) })
                     .frame(width: geo.size.width / 2 - 1)
                 }
             }
@@ -430,15 +428,15 @@ struct ContentView: View {
         openWithTarget = nil
         switch m.id {
         case "quicklook", "image":
-            DispatchQueue.main.asyncAfter(.now() + 0.18) { cardPreview = PreviewTarget(url: url) }
+            cardPreview = PreviewTarget(url: url)
         case "text":
-            DispatchQueue.main.asyncAfter(.now() + 0.18) { cardViewer = ViewerTarget(url: url, mode: .text) }
+            cardViewer = ViewerTarget(url: url, mode: .text)
         case "hex":
-            DispatchQueue.main.asyncAfter(.now() + 0.18) { cardViewer = ViewerTarget(url: url, mode: .hex) }
+            cardViewer = ViewerTarget(url: url, mode: .hex)
         case "info":
-            DispatchQueue.main.asyncAfter(.now() + 0.18) { cardInfo = InfoTarget(url: url) }
+            cardInfo = InfoTarget(url: url)
         case "share":
-            DispatchQueue.main.asyncAfter(.now() + 0.25) { cardShare = ShareTarget(url: url) }
+            cardShare = ShareTarget(url: url)
         case "zip":
             let dest = FileOps.uniqueURL(in: url.deletingLastPathComponent(),
                                          name: url.deletingPathExtension().lastPathComponent + ".zip")
@@ -461,6 +459,6 @@ struct ContentView: View {
 
     private func openSystemPanel(for url: URL) {
         openWithTarget = nil
-        DispatchQueue.main.asyncAfter(.now() + 0.25) { cardShare = ShareTarget(url: url) }
+        cardShare = ShareTarget(url: url)
     }
 }
