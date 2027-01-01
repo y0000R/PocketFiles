@@ -22,7 +22,7 @@ targets:
       properties:
         CFBundleDisplayName: PocketFiles
         CFBundleName: PocketFiles
-        CFBundleShortVersionString: "0.3.0"
+        CFBundleShortVersionString: "0.3.1"
         CFBundleVersion: "1"
         CFBundleDevelopmentRegion: zh_CN
         UILaunchScreen: {}
@@ -37,6 +37,12 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: 所有文件
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.data
+              - public.content
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: PocketFiles 在局域网内提供 MCP 服务，供你的 AI 客户端连接并读写文件。仅在你主动开启后生效。
     settings:
@@ -45,8 +51,8 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
-        MARKETING_VERSION: "0.3.0"
-        CURRENT_PROJECT_VERSION: "3"
+        MARKETING_VERSION: "0.3.1"
+        CURRENT_PROJECT_VERSION: "4"
 schemes:
   PocketFiles:
     build:
