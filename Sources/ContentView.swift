@@ -17,6 +17,11 @@ struct ContentView: View {
     @State private var showContentSearch = false
     @State private var showDiff = false
     @State private var showGallery = false
+    @State private var openWithTarget: OpenWithTarget?
+    @State private var cardViewer: ViewerTarget?
+    @State private var cardPreview: PreviewTarget?
+    @State private var cardInfo: InfoTarget?
+    @State private var cardShare: ShareTarget?
 
     init() {
         let start = FileOps.documentsURL
@@ -34,7 +39,8 @@ struct ContentView: View {
             Divider()
             GeometryReader { geo in
                 HStack(spacing: 0) {
-                    PaneView(model: left, isActive: activePane == 0, workspace: workspace) {
+                    PaneView(model: left, isActive: activePane == 0, workspace: workspace,
+                             onOpenWith: { url in openWith(url) }) {
                         activePane = 0
                     }
                     .frame(width: geo.size.width / 2)
@@ -43,7 +49,8 @@ struct ContentView: View {
                         .fill(Color.secondary.opacity(0.35))
                         .frame(width: 1)
 
-                    PaneView(model: right, isActive: activePane == 1, workspace: workspace) {
+                    PaneView(model: right, isActive: activePane == 1, workspace: workspace,
+                             onOpenWith: { url in openWith(url) }) {
                         activePane = 1
                     }
                     .frame(width: geo.size.width / 2 - 1)
@@ -120,6 +127,29 @@ struct ContentView: View {
             left.load()
             right.load()
         }
+        .overlay(alignment: .center) {
+            if let t = openWithTarget {
+                ZStack {
+                    Color.black.opacity(0.4)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture { openWithTarget = nil }
+                    OpenWithCard(
+                        url: t.url,
+                        onSelect: { m in executeBuiltin(m, url: t.url) },
+                        onSystemPanel: { openSystemPanel(for: t.url) },
+                        onClose: { openWithTarget = nil }
+                    )
+                    .padding(.horizontal, 20)
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.15), value: openWithTarget != nil)
+        .sheet(item: $cardViewer) { ViewerSheet(target: $0) }
+        .sheet(item: $cardPreview) { QuickLookView(url: $0.url) }
+        .sheet(item: $cardInfo) { InfoSheet(target: $0) }
+        .sheet(item: $cardShare) { ShareSheet(items: [$0.url]) }
     }
 
     // MARK: - Top bar
@@ -383,5 +413,54 @@ struct ContentView: View {
         }
         active.clearSelection()
         active.load()
+    }
+
+    // MARK: - 打开方式选择
+
+    /// 非文本文件点击入口：有默认打开方式则直接执行，否则弹选择窗。
+    private func openWith(_ url: URL) {
+        if let m = OpenWithCatalog.defaultOpener(for: url) {
+            executeBuiltin(m, url: url)
+            return
+        }
+        openWithTarget = OpenWithTarget(url: url)
+    }
+
+    private func executeBuiltin(_ m: BuiltinOpener, url: URL) {
+        openWithTarget = nil
+        switch m.id {
+        case "quicklook", "image":
+            DispatchQueue.main.asyncAfter(.now() + 0.18) { cardPreview = PreviewTarget(url: url) }
+        case "text":
+            DispatchQueue.main.asyncAfter(.now() + 0.18) { cardViewer = ViewerTarget(url: url, mode: .text) }
+        case "hex":
+            DispatchQueue.main.asyncAfter(.now() + 0.18) { cardViewer = ViewerTarget(url: url, mode: .hex) }
+        case "info":
+            DispatchQueue.main.asyncAfter(.now() + 0.18) { cardInfo = InfoTarget(url: url) }
+        case "share":
+            DispatchQueue.main.asyncAfter(.now() + 0.25) { cardShare = ShareTarget(url: url) }
+        case "zip":
+            let dest = FileOps.uniqueURL(in: url.deletingLastPathComponent(),
+                                         name: url.deletingPathExtension().lastPathComponent + ".zip")
+            workspace.run { try FileOps.zip([url], to: dest) }
+            left.load()
+            right.load()
+        case "unzip":
+            let dir = url.deletingLastPathComponent()
+            let destDir = FileOps.uniqueURL(in: dir, name: url.deletingPathExtension().lastPathComponent)
+            workspace.run {
+                try FileOps.fm.createDirectory(at: destDir, withIntermediateDirectories: true)
+                _ = try FileOps.unzip(url, to: destDir)
+            }
+            left.load()
+            right.load()
+        default:
+            break
+        }
+    }
+
+    private func openSystemPanel(for url: URL) {
+        openWithTarget = nil
+        DispatchQueue.main.asyncAfter(.now() + 0.25) { cardShare = ShareTarget(url: url) }
     }
 }

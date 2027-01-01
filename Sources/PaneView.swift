@@ -5,6 +5,7 @@ struct PaneView: View {
     let isActive: Bool
     @ObservedObject var workspace: Workspace
     var onActivate: () -> Void
+    var onOpenWith: (URL) -> Void = { _ in }
 
     @State private var viewer: ViewerTarget?
     @State private var preview: PreviewTarget?
@@ -196,9 +197,12 @@ struct PaneView: View {
         }
         if e.isDirectory {
             model.enter(e)
+        } else if FileOps.looksLikeText(e.url) {
+            // 文本文件直进文本编辑器
+            viewer = ViewerTarget(url: e.url, mode: .text)
         } else {
-            // 点击文件用系统 QuickLook 预览（支持 Office/PDF/图片/视频等）
-            preview = PreviewTarget(url: e.url)
+            // 其他文件弹出「打开方式选择」
+            onOpenWith(e.url)
         }
     }
 
@@ -226,7 +230,12 @@ struct PaneView: View {
         Button {
             shareTarget = ShareTarget(url: e.url)
         } label: {
-            Label("打开方式…", systemImage: "square.and.arrow.up")
+            Label("系统分享", systemImage: "square.and.arrow.up")
+        }
+        Button {
+            onOpenWith(e.url)
+        } label: {
+            Label("打开方式...", systemImage: "arrow.up.forward.app")
         }
         Button {
             let urls = model.selection.contains(e.url) ? Array(model.selection) : [e.url]
