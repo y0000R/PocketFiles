@@ -220,9 +220,7 @@ enum FileTools {
 
     // MARK: - 图片缩略图
 
-    static func imageExtensions: Set<String> {
-        ["png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "tiff"]
-    }
+    static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "tiff"]
 
     static func images(in dir: URL, showHidden: Bool) -> [URL] {
         return FileOps.list(dir, showHidden: showHidden)
