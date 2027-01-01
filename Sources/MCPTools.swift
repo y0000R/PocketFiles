@@ -184,7 +184,7 @@ final class MCPTools {
         let raw = str(a, "path") ?? ""
         guard let url = MCPTools.resolve(raw) else { return text("路径不在允许范围内：\(raw)", isError: true) }
         guard FileOps.fm.fileExists(atPath: url.path) else { return text("不存在：\(url.path)", isError: true) }
-        let keys: Set<URLResourceKey> = [.isDirectoryKey, .fileSizeKey, .creationDateKey, .contentModificationDateKey, .posixPermissionsKey]
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .fileSizeKey, .creationDateKey, .contentModificationDateKey]
         let v = try? url.resourceValues(forKeys: keys)
         let isDir = v?.isDirectory ?? false
         var lines = ["名称：\(url.lastPathComponent)", "路径：\(url.path)", "类型：\(isDir ? "文件夹" : "文件")"]
@@ -192,7 +192,7 @@ final class MCPTools {
         lines.append("大小：\(size) 字节（\(AppFmt.bytes(size))）")
         if let c = v?.creationDate { lines.append("创建：\(AppFmt.date.string(from: c))") }
         if let m = v?.contentModificationDate { lines.append("修改：\(AppFmt.date.string(from: m))") }
-        if let p = v?.posixPermissions { lines.append("权限：" + String(p, radix: 8)) }
+        if let p = FileOps.posixPermissions(url) { lines.append("权限：" + p) }
         return text(lines.joined(separator: "\n"))
     }
 

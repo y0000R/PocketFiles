@@ -197,19 +197,30 @@ enum FileOps {
             let isDir = (try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
             let base = u.deletingLastPathComponent()
             if isDir {
-                try archive.addEntry(with: u.lastPathComponent + "/", relativeTo: base, type: .directory)
+                try archive.addEntry(with: u.lastPathComponent + "/", relativeTo: base)
                 if let e = fm.enumerator(at: u, includingPropertiesForKeys: [.isDirectoryKey], options: [], errorHandler: nil) {
                     for case let item as URL in e {
                         let rel = relativePath(item, to: base)
                         if rel.isEmpty { continue }
                         let d = (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-                        try archive.addEntry(with: d ? rel + "/" : rel, relativeTo: base, type: d ? .directory : .file)
+                        if d {
+                            try archive.addEntry(with: rel + "/", relativeTo: base)
+                        } else {
+                            try archive.addEntry(with: rel, relativeTo: base, compressionMethod: .deflate)
+                        }
                     }
                 }
             } else {
-                try archive.addEntry(with: u.lastPathComponent, relativeTo: base, type: .file)
+                try archive.addEntry(with: u.lastPathComponent, relativeTo: base, compressionMethod: .deflate)
             }
         }
+    }
+
+    /// Octal permission string, e.g. "755". Uses FileManager because URLResourceValues has no posix permissions on iOS.
+    static func posixPermissions(_ url: URL) -> String? {
+        guard let attrs = try? fm.attributesOfItem(atPath: url.path),
+              let mode = attrs[FileAttributeKey.posixPermissions] as? NSNumber else { return nil }
+        return String(mode.intValue, radix: 8)
     }
 
     static func unzip(_ archiveURL: URL, to dir: URL) throws -> Int {

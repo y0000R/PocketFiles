@@ -182,7 +182,7 @@ struct InfoSheet: View {
     private func loadDetail() {
         let u = target.url
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .fileSizeKey, .creationDateKey,
-                                         .contentModificationDateKey, .posixPermissionsKey]
+                                         .contentModificationDateKey]
         let v = try? u.resourceValues(forKeys: keys)
         var lines: [String] = []
         let isDir = v?.isDirectory ?? false
@@ -195,8 +195,8 @@ struct InfoSheet: View {
         if let m = v?.contentModificationDate {
             lines.append("修改：" + AppFmt.date.string(from: m))
         }
-        if let p = v?.posixPermissions {
-            lines.append("权限：" + String(p, radix: 8))
+        if let p = FileOps.posixPermissions(u) {
+            lines.append("权限：" + p)
         }
         detail = lines
     }
