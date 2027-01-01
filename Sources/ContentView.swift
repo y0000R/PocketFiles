@@ -12,6 +12,11 @@ struct ContentView: View {
     @State private var newName = ""
     @State private var showDeleteConfirm = false
     @State private var showMCP = false
+    @State private var showBatchRename = false
+    @State private var showDuplicates = false
+    @State private var showContentSearch = false
+    @State private var showDiff = false
+    @State private var showGallery = false
 
     init() {
         let start = FileOps.documentsURL
@@ -63,6 +68,27 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showMCP) {
             MCPSheet()
+        }
+        .sheet(isPresented: $showBatchRename) {
+            BatchRenameSheet(targets: Array(active.selection).sorted { $0.path < $1.path }) {
+                active.clearSelection()
+                active.load()
+            }
+        }
+        .sheet(isPresented: $showDuplicates) {
+            DuplicatesSheet(root: active.current, showHidden: active.showHidden) {
+                active.load()
+            }
+        }
+        .sheet(isPresented: $showContentSearch) {
+            ContentSearchSheet(root: active.current, showHidden: active.showHidden)
+        }
+        .sheet(isPresented: $showDiff) {
+            let sel = Array(active.selection).sorted { $0.path < $1.path }
+            DiffSheet(urlA: sel[0], urlB: sel[1])
+        }
+        .sheet(isPresented: $showGallery) {
+            GallerySheet(dir: active.current, showHidden: active.showHidden)
         }
         .alert("新建文件夹", isPresented: $showNewFolder) {
             TextField("名称", text: $newName)
@@ -203,6 +229,33 @@ struct ContentView: View {
                         return
                     }
                     showDeleteConfirm = true
+                }
+                toolButton("改名", "pencil.and.outline") {
+                    guard !active.selection.isEmpty else {
+                        workspace.toast = "先选择要批量重命名的文件"
+                        return
+                    }
+                    showBatchRename = true
+                }
+                toolButton("查重", "square.3.layers.3d") {
+                    showDuplicates = true
+                }
+                toolButton("搜索", "text.magnifyingglass") {
+                    showContentSearch = true
+                }
+                toolButton("对比", "arrow.left.arrow.right.square") {
+                    let sel = Array(active.selection).filter { u in
+                        let isDir = (try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+                        return !isDir
+                    }
+                    guard sel.count == 2 else {
+                        workspace.toast = "先选择恰好 2 个文件（不能是文件夹）再对比"
+                        return
+                    }
+                    showDiff = true
+                }
+                toolButton("相册", "photo.on.rectangle") {
+                    showGallery = true
                 }
             }
             .padding(.horizontal, 4)

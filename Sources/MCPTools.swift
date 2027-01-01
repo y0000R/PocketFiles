@@ -6,7 +6,8 @@ import Foundation
 final class MCPTools {
     static let shared = MCPTools()
     static let names: [String] = ["get_roots", "list_dir", "file_info", "read_file", "write_file",
-                                  "make_dir", "delete", "zip", "unzip", "search"]
+                                  "make_dir", "delete", "zip", "unzip", "search",
+                                  "find_duplicates", "grep_text", "diff_files"]
 
     private let bookmarkKey = "PocketFiles.bookmarks.v1"
 
@@ -103,7 +104,19 @@ final class MCPTools {
                  properties: ["query": prop("string", "文件名关键字"),
                               "path": prop("string", "搜索起点，默认内部存储根目录"),
                               "max_results": prop("integer", "最多返回条数，默认 50")],
-                 required: ["query"])
+                 required: ["query"]),
+            tool("find_duplicates", "在目录内递归查找内容完全相同的重复文件（按大小+MD5 分组）。",
+                 properties: ["path": prop("string", "扫描起点目录，默认内部存储根目录")]),
+            tool("grep_text", "在目录内递归搜索文本文件的内容（逐行查找关键字）。",
+                 properties: ["query": prop("string", "要搜索的关键字"),
+                              "path": prop("string", "搜索起点目录，默认内部存储根目录"),
+                              "case_sensitive": prop("boolean", "是否区分大小写，默认 false"),
+                              "max_results": prop("integer", "最多返回条数，默认 100")],
+                 required: ["query"]),
+            tool("diff_files", "逐行对比两个文本文件的差异。",
+                 properties: ["path_a": prop("string", "第一个文件的绝对路径"),
+                              "path_b": prop("string", "第二个文件的绝对路径")],
+                 required: ["path_a", "path_b"])
         ]
     }
 
@@ -133,6 +146,9 @@ final class MCPTools {
         case "zip": return zipTool(args)
         case "unzip": return unzipTool(args)
         case "search": return searchTool(args)
+        case "find_duplicates": return findDuplicatesTool(args)
+        case "grep_text": return grepTool(args)
+        case "diff_files": return diffTool(args)
         default: return text("未知工具：\(name)", isError: true)
         }
     }
@@ -323,5 +339,93 @@ final class MCPTools {
         }
         if results.isEmpty { return text("没有找到名称包含「\(query)」的文件。") }
         return text(results.joined(separator: "\n"))
+    }
+
+    private func findDuplicatesTool(_ a: [String: Any]) -> [String: Any] {
+        let raw = str(a, "path") ?? "/"
+        guard let root = MCPTools.resolve(raw) else { return text("路径不在允许范围内：\(raw)", isError: true) }
+        var isDir: ObjCBool = false
+        guard FileOps.fm.fileExists(atPath: root.path, isDirectory: &isDir), isDir.boolValue else {
+            return text("目录不存在：\(root.path)", isError: true)
+        }
+        let files = FileTools.recursiveFiles(root, showHidden: false)
+        let groups = FileTools.findDuplicates(files)
+        if groups.isEmpty {
+            return text("共扫描 \(files.count) 个文件，没有发现内容完全相同的重复文件。")
+        }
+        var lines: [String] = ["共扫描 \(files.count) 个文件，发现 \(groups.count) 组重复文件："]
+        let maxGroups = 30
+        for (i, g) in groups.prefix(maxGroups).enumerated() {
+            lines.append("")
+            lines.append("组 \(i + 1)（\(AppFmt.bytes(FileTools.fileSize(g[0])))，\(g.count) 个）：")
+            for u in g {
+                lines.append("  \(u.path)")
+            }
+        }
+        if groups.count > maxGroups {
+            lines.append("…还有 \(groups.count - maxGroups) 组未显示")
+        }
+        return text(lines.joined(separator: "\n"))
+    }
+
+    private func grepTool(_ a: [String: Any]) -> [String: Any] {
+        let query = str(a, "query") ?? ""
+        guard !query.isEmpty else { return text("query 不能为空", isError: true) }
+        let raw = str(a, "path") ?? "/"
+        guard let root = MCPTools.resolve(raw) else { return text("路径不在允许范围内：\(raw)", isError: true) }
+        let caseSensitive = bool(a, "case_sensitive")
+        let limit = max(1, int(a, "max_results", 100))
+        let r = FileTools.grep(root, query: query, caseSensitive: caseSensitive,
+                               showHidden: false, maxHits: limit)
+        if r.hits.isEmpty {
+            return text("没有找到内容包含「\(query)」的文本文件（共扫描 \(r.scanned) 个文件）。")
+        }
+        var lines = ["在 \(r.scanned) 个文件中命中 \(r.hits.count) 处\(r.truncated ? "（已达上限）" : "")："]
+        for h in r.hits {
+            let t = String(h.text.prefix(160))
+            lines.append("\(h.file.path):\(h.lineNo): \(t)")
+        }
+        return text(lines.joined(separator: "\n"))
+    }
+
+    private func diffTool(_ a: [String: Any]) -> [String: Any] {
+        guard let rawA = str(a, "path_a"), let rawB = str(a, "path_b") else {
+            return text("需要 path_a 和 path_b 两个参数", isError: true)
+        }
+        guard let urlA = MCPTools.resolve(rawA) else { return text("路径不在允许范围内：\(rawA)", isError: true) }
+        guard let urlB = MCPTools.resolve(rawB) else { return text("路径不在允许范围内：\(rawB)", isError: true) }
+        guard FileOps.fm.fileExists(atPath: urlA.path) else { return text("不存在：\(urlA.path)", isError: true) }
+        guard FileOps.fm.fileExists(atPath: urlB.path) else { return text("不存在：\(urlB.path)", isError: true) }
+        let r = FileTools.diff(urlA, urlB)
+        if !r.note.isEmpty {
+            return text("无法完成对比：\(r.note)")
+        }
+        let same = r.rows.filter { $0.kind == .same }.count
+        let removed = r.rows.filter { $0.kind == .del }.count
+        let added = r.rows.filter { $0.kind == .add }.count
+        var lines = ["A：\(urlA.path)", "B：\(urlB.path)",
+                     "相同 \(same) 行，A 独有 \(removed) 行，B 独有 \(added) 行。"]
+        let diffs = r.rows.filter { $0.kind != .same }
+        if diffs.isEmpty {
+            lines.append("两个文件内容完全相同。")
+        } else {
+            lines.append("")
+            lines.append("差异（最多显示 100 处）：")
+            for d in diffs.prefix(100) {
+                let body = String(d.text.prefix(120))
+                switch d.kind {
+                case .del:
+                    lines.append("- A 行 \(d.noA): \(body)")
+                case .add:
+                    lines.append("+ B 行 \(d.noB): \(body)")
+                case .same:
+                    break
+                }
+            }
+            if diffs.count > 100 {
+                lines.append("…共 \(diffs.count) 处差异")
+            }
+        }
+        return text(lines.joined(separator: "\n"))
     }
 }
