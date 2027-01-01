@@ -7,6 +7,8 @@ struct PaneView: View {
     var onActivate: () -> Void
 
     @State private var viewer: ViewerTarget?
+    @State private var preview: PreviewTarget?
+    @State private var shareTarget: ShareTarget?
     @State private var info: InfoTarget?
     @State private var renameTarget: FileEntry?
     @State private var renameText = ""
@@ -34,6 +36,12 @@ struct PaneView: View {
         }
         .sheet(item: $viewer) { target in
             ViewerSheet(target: target)
+        }
+        .sheet(item: $preview) { target in
+            QuickLookView(url: target.url)
+        }
+        .sheet(item: $shareTarget) { target in
+            ShareSheet(items: [target.url])
         }
         .sheet(item: $info) { target in
             InfoSheet(target: target)
@@ -189,7 +197,8 @@ struct PaneView: View {
         if e.isDirectory {
             model.enter(e)
         } else {
-            viewer = ViewerTarget(url: e.url, mode: FileOps.looksLikeText(e.url) ? .text : .hex)
+            // 点击文件用系统 QuickLook 预览（支持 Office/PDF/图片/视频等）
+            preview = PreviewTarget(url: e.url)
         }
     }
 
@@ -208,6 +217,16 @@ struct PaneView: View {
             showRename = true
         } label: {
             Label("重命名", systemImage: "pencil")
+        }
+        Button {
+            viewer = ViewerTarget(url: e.url, mode: FileOps.looksLikeText(e.url) ? .text : .hex)
+        } label: {
+            Label("文本/十六进制查看", systemImage: "doc.plaintext")
+        }
+        Button {
+            shareTarget = ShareTarget(url: e.url)
+        } label: {
+            Label("打开方式…", systemImage: "square.and.arrow.up")
         }
         Button {
             let urls = model.selection.contains(e.url) ? Array(model.selection) : [e.url]
