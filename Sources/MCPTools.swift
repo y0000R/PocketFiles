@@ -30,25 +30,39 @@ final class MCPTools {
     }
 
     /// Maps a client supplied path to a URL inside the allowed roots.
-    /// "" or "/" means the app's Documents folder; relative paths are relative to it.
+    /// "" or "/" means the app's Documents folder. A leading "/" is treated as the
+    /// virtual root of Documents (so "/notes/a.txt" == Documents/notes/a.txt), unless
+    /// it is already a real absolute path inside an allowed root (e.g. the value
+    /// returned by get_roots). Relative paths are relative to Documents too.
     static func resolve(_ raw: String) -> URL? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let roots = allowedRoots()
-        if trimmed.isEmpty || trimmed == "/" { return documentsRoot }
-        let url: URL
+        let doc = documentsRoot
+        if trimmed.isEmpty || trimmed == "/" { return doc }
+
         if trimmed.hasPrefix("/") {
-            url = URL(fileURLWithPath: trimmed).standardizedFileURL
-        } else {
-            url = documentsRoot.appendingPathComponent(trimmed).standardizedFileURL
+            // 1) real absolute path inside an allowed root (as printed by get_roots)
+            let abs = URL(fileURLWithPath: trimmed).standardizedFileURL
+            if isInside(abs, roots: roots) { return abs }
+            // 2) virtual path relative to Documents
+            let rel = String(trimmed.dropFirst())
+            let virt = doc.appendingPathComponent(rel).standardizedFileURL
+            if isInside(virt, roots: roots) { return virt }
+            return nil
         }
+
+        let relURL = doc.appendingPathComponent(trimmed).standardizedFileURL
+        if isInside(relURL, roots: roots) { return relURL }
+        return nil
+    }
+
+    private static func isInside(_ url: URL, roots: [URL]) -> Bool {
         let p = url.path
         for r in roots {
             let rp = r.standardizedFileURL.path
-            if p == rp || p.hasPrefix(rp.hasSuffix("/") ? rp : rp + "/") {
-                return url
-            }
+            if p == rp || p.hasPrefix(rp.hasSuffix("/") ? rp : rp + "/") { return true }
         }
-        return nil
+        return false
     }
 
     // MARK: - Definitions (tools/list)
