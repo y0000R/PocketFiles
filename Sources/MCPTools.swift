@@ -338,7 +338,11 @@ final class MCPTools {
             }
         }
         if results.isEmpty { return text("没有找到名称包含「\(query)」的文件。") }
-        return text(results.joined(separator: "\n"))
+        // /var 在 iOS 上是 /private/var 的符号链接，去掉前缀使路径可被其他工具直接使用。
+        let display = results.map { p in
+            p.hasPrefix("/private/") ? String(p.dropFirst("/private".count)) : p
+        }
+        return text(display.joined(separator: "\n"))
     }
 
     private func findDuplicatesTool(_ a: [String: Any]) -> [String: Any] {

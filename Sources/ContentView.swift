@@ -111,6 +111,15 @@ struct ContentView: View {
         } message: {
             Text(workspace.toast ?? "")
         }
+        .onReceive(NotificationCenter.default.publisher(for: .pocketFilesInbox)) { note in
+            if let dest = note.object as? URL {
+                workspace.toast = "已接收文件：\(dest.lastPathComponent)，保存在「收到的文件」里。"
+            } else {
+                workspace.toast = "接收文件失败，可能是该类型文件不允许复制。"
+            }
+            left.load()
+            right.load()
+        }
     }
 
     // MARK: - Top bar

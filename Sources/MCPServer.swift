@@ -39,7 +39,7 @@ final class MCPRouter {
     static let shared = MCPRouter()
     private let protocolVersion = "2025-03-26"
     private let serverName = "pocketfiles"
-    private let serverVersion = "0.2.0"
+    private let serverVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.3.1"
 
     func handle(_ req: MCPHTTPRequest) -> (status: Int, body: String?) {
         if req.method == "OPTIONS" { return (204, nil) }
